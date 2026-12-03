@@ -23,6 +23,8 @@ Hedef: projeyle ilgili soruların **%85–90'ına** ezber değil, anlayarak ceva
    Düzeltilmiş anlatım `docs/mulakat-notlari.md` dosyasına eklenir.
 
 * Her dersin sonunda WhatsApp için kısa bir **tekrar metni** hazırlanır: `docs/tekrar-metinleri.md`.
+* **Simülatör:** `simulator/index.html` tek ve kümülatif bir CAN simülasyonudur. Her derste o günün konusu
+  simülatöre yeni bir özellik olarak eklenir (tarayıcıda açılır, kurulum gerekmez).
 * ✍️ işaretli günlerde projeyle ilgili kısa bir parçayı **kendim yazarım**, sonra projedeki halle karşılaştırırım.
   Kod `gunler/gunXX/` klasörüne konur, `gcc -std=c11 -Wall -Wextra` ile derlenir.
 * Her bölümün son günü **toparlama**dır: bölümün tamamını baştan sona anlatma provası.

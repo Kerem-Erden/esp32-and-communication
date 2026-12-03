@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAN Simülatörü</title>
+<style>
+  :root {
+    --bg: #0f1218; --panel: #171b23; --panel2: #1e2330; --line: #2a3142;
+    --text: #e6e9ef; --muted: #8b93a7; --accent: #4fb3ff; --ok: #3ddc97; --warn: #ffb547; --bad: #ff5f6d;
+    --canh: #ffb547; --canl: #4fb3ff; --diff: #3ddc97;
+    --f-sof: #ff5f6d; --f-id: #4fb3ff; --f-ctl: #b48cff; --f-dlc: #ffd166; --f-data: #3ddc97; --f-crc: #ff9f43; --f-ack: #f78fb3; --f-eof: #8b93a7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; }
+  header h1 span { color: var(--accent); }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; }
+  .day { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+  .day.on { color: var(--text); border-color: var(--accent); }
+  .day.cur { background: var(--accent); color: #001; border-color: var(--accent); font-weight: 600; }
+  .day[disabled] { opacity: .35; cursor: not-allowed; }
+  main { display: grid; gap: 16px; padding: 16px 20px 40px; max-width: 1200px; margin: 0 auto; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  section[hidden] { display: none; }
+  h2 { font-size: 15px; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; }
+  h2 .tag { font-size: 11px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); padding: 1px 7px; border-radius: 6px; font-weight: 500; }
+  .sub { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+  button, select, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #001; border-color: var(--accent); font-weight: 600; }
+  input[type=text] { width: 80px; font-family: Consolas, monospace; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .note { background: var(--panel2); border-left: 3px solid var(--accent); padding: 8px 12px; border-radius: 6px; color: var(--text); font-size: 13px; min-height: 20px; }
+  .mono { font-family: Consolas, monospace; }
+  /* Gün 1 */
+  .chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+  .chain .box { flex: 1 1 120px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; cursor: pointer; text-align: center; }
+  .chain .box b { display: block; }
+  .chain .box small { color: var(--muted); }
+  .chain .box.sel { border-color: var(--accent); }
+  .chain .arrow { align-self: center; color: var(--muted); }
+  /* Gün 2 */
+  svg { width: 100%; height: auto; display: block; }
+  .node rect { fill: var(--panel2); stroke: var(--line); stroke-width: 1.5; transition: fill .2s, stroke .2s; }
+  .node.tx rect { stroke: var(--warn); fill: #3a2f17; }
+  .node.rx rect { stroke: var(--ok); fill: #143327; }
+  .node.ign rect { stroke: var(--muted); }
+  .node text { fill: var(--text); font-size: 13px; }
+  .node .small { fill: var(--muted); font-size: 11px; }
+  .node .stat { font-size: 11px; font-weight: 600; }
+  /* Gün 3 */
+  canvas { width: 100%; background: #0b0e13; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  .kv { display: inline-flex; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; }
+  .kv b.ok { color: var(--ok); } .kv b.bad { color: var(--bad); } .kv b.warn { color: var(--warn); }
+  /* Gün 4 */
+  .bits { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0; }
+  .bit { width: 16px; height: 22px; border-radius: 3px; font: 11px/22px Consolas, monospace; text-align: center; color: #001; }
+  .fields { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+  .fields span { padding: 2px 8px; border-radius: 6px; color: #001; }
+  .fields span.hw { outline: 2px dashed #fff8; outline-offset: -2px; }
+  /* Gün 5 */
+  table.arb { border-collapse: collapse; font-family: Consolas, monospace; margin: 8px 0; }
+  table.arb th, table.arb td { border: 1px solid var(--line); padding: 3px 6px; text-align: center; min-width: 26px; }
+  table.arb th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  table.arb td.name { text-align: left; font-family: "Segoe UI", sans-serif; min-width: 120px; }
+  table.arb .cur { background: #24324a; }
+  table.arb .lost { color: #555c6c; }
+  table.arb .drop { background: #4a1f26; color: var(--bad); font-weight: 700; }
+  table.arb tr.bus td { color: var(--ok); font-weight: 700; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CAN <span>Simülatörü</span></h1>
+  <div class="days" id="days"></div>
+</header>
+
+<main>
+  <!-- Gün 1 -->
+  <section data-day="1">
+    <h2>Proje haritası <span class="tag">Gün 1</span></h2>
+    <p class="sub">Verinin araçtan bilgisayara yolu. Bir kutuya tıkla.</p>
+    <div class="chain" id="chain"></div>
+    <div class="note" id="chainNote" style="margin-top:10px">Bir kutu seç.</div>
+  </section>
+
+  <!-- Gün 2 -->
+  <section data-day="2">
+    <h2>CAN hattı <span class="tag">Gün 2</span></h2>
+    <p class="sub">Herkes her frame'i duyar. Her düğüm yalnızca ilgilendiği ID'leri alır. Bir düğüme tıklayıp onun mesajını gönder.</p>
+    <svg id="bus" viewBox="0 0 960 250"></svg>
+    <div class="note" id="busNote">Bir düğüme tıkla.</div>
+  </section>
+
+  <!-- Gün 3 -->
+  <section data-day="3">
+    <h2>Fiziksel katman <span class="tag">Gün 3</span></h2>
+    <p class="sub">Aşağıdaki frame'in hattaki hali. Gürültü ekle, sonlandırma direncini değiştir, ne olduğuna bak.</p>
+    <div class="row">
+      <label><input type="checkbox" id="noise"> Gürültü (motor)</label>
+      <label>Sonlandırma direnci:
+        <select id="term"><option value="0">0 adet</option><option value="1">1 adet</option><option value="2" selected>2 adet (doğru)</option><option value="3">3 adet</option></select>
+      </label>
+      <span class="kv">CANH–CANL (enerji yok): <b id="ohm">60 Ω</b></span>
+      <div class="legend"><span><i style="background:var(--canh)"></i>CANH</span><span><i style="background:var(--canl)"></i>CANL</span><span><i style="background:var(--diff)"></i>Fark (alıcının baktığı)</span></div>
+    </div>
+    <canvas id="scope" height="300"></canvas>
+    <div class="note" id="scopeNote" style="margin-top:10px"></div>
+  </section>
+
+  <!-- Gün 4 -->
+  <section data-day="4">
+    <h2>Frame yapısı <span class="tag">Gün 4</span></h2>
+    <p class="sub">Yazılım yalnızca ID, IDE, RTR, DLC ve data'yı verir. Kesikli çerçeveli alanları denetleyici donanımı ekler.</p>
+    <div class="row">
+      <label>ID <input type="text" id="fId" value="7DF"></label>
+      <label><input type="checkbox" id="fIde"> 29 bit (IDE)</label>
+      <label><input type="checkbox" id="fRtr"> Remote (RTR)</label>
+      <label>Data (hex) <input type="text" id="fData" value="02 01 0C" style="width:220px"></label>
+      <span class="kv">DLC: <b id="fDlc">3</b></span>
+      <span class="kv">Toplam: <b id="fLen">0</b> bit</span>
+    </div>
+    <div class="fields" id="fields"></div>
+    <div class="bits" id="bits"></div>
+    <div class="note" id="frameNote"></div>
+  </section>
+
+  <!-- Gün 5 -->
+  <section data-day="5">
+    <h2>Arbitration <span class="tag">Gün 5</span></h2>
+    <p class="sub">Düğümler aynı anda başlar, ID'yi MSB'den bit bit gönderir. 1 gönderip hatta 0 gören susar.</p>
+    <div class="row" id="arbNodes"></div>
+    <div class="row">
+      <button id="arbStep" class="primary">Bir bit ilerle</button>
+      <button id="arbPlay">Oynat</button>
+      <button id="arbReset">Sıfırla</button>
+    </div>
+    <div class="scroll"><table class="arb" id="arbTable"></table></div>
+    <div class="note" id="arbNote"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ---------- Gün seçimi (kümülatif) ---------- */
+const DONE_DAY = 5;            // en son işlenen gün
+const SHOW_DAYS = 9;           // Bölüm A
+let curDay = DONE_DAY;
+const daysEl = document.getElementById("days");
+for (let d = 1; d <= SHOW_DAYS; d++) {
+  const b = document.createElement("button");
+  b.className = "day";
+  b.textContent = d <= DONE_DAY ? "Gün " + d : "🔒 " + d;
+  b.disabled = d > DONE_DAY;
+  b.onclick = () => { curDay = d; applyDay(); };
+  daysEl.appendChild(b);
+}
+function applyDay() {
+  [...daysEl.children].forEach((b, i) => {
+    b.classList.toggle("on", i + 1 <= curDay);
+    b.classList.toggle("cur", i + 1 === curDay);
+  });
+  document.querySelectorAll("section[data-day]").forEach(s => s.hidden = +s.dataset.day > curDay);
+  drawScope();
+}
+
+/* ---------- Gün 1: proje haritası ---------- */
+const CHAIN = [
+  ["Araç ECU'ları", "CAN hattı", "Motor, ABS, gösterge... Hepsi iki kabloya bağlı ve mesajlarını CAN'e basıyor."],
+  ["OBD soketi", "pin 6 / 14", "Teşhis kapısı. Pin 6 CANH, pin 14 CANL, pin 16 +12 V, pin 4-5 toprak."],
+  ["SN65HVD230", "transceiver", "Hattaki diferansiyel gerilimi ESP32'nin anladığı 0/1'e çevirir (ve tersi). 3,3 V ile çalışır."],
+  ["ESP32 (TWAI)", "CAN denetleyici", "Frame'i bit bit kurar ve çözer: CRC, ACK, arbitration, hata sayaçları donanımda. GPIO21 = TX, GPIO22 = RX."],
+  ["UART0", "115200 baud", "ESP32 çözdüğü veriyi satır satır metin olarak USB üzerinden bilgisayara yollar."],
+  ["PC", "masaüstü uygulama", "Gelen satırları gösterir. (Bu çalışmanın kapsamı dışında.)"],
+];
+const chainEl = document.getElementById("chain");
+CHAIN.forEach(([t, s, info], i) => {
+  if (i) { const a = document.createElement("div"); a.className = "arrow"; a.textContent = "→"; chainEl.appendChild(a); }
+  const b = document.createElement("div");
+  b.className = "box";
+  b.innerHTML = `<b>${t}</b><small>${s}</small>`;
+  b.onclick = () => {
+    chainEl.querySelectorAll(".box").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel");
+    document.getElementById("chainNote").textContent = info;
+  };
+  chainEl.appendChild(b);
+});
+
+/* ---------- Ortak: düğümler ---------- */
+const NODES = [
+  { name: "Motor ECU", id: 0x0C0, data: [0x1A, 0xF8], desc: "RPM yayını", accepts: [0x7DF, 0x7E0] },
+  { name: "ABS",        id: 0x0A0, data: [0x00, 0x3C], desc: "tekerlek hızı", accepts: [0x0C0] },
+  { name: "Gösterge",   id: 0x3E0, data: [0x01],       desc: "durum",         accepts: [0x0C0, 0x0A0] },
+  { name: "ESP32 (proje)", id: 0x7DF, data: [0x02, 0x01, 0x0C], desc: "OBD isteği", accepts: "all" },
+];
+const hex = (n, w = 3) => "0x" + n.toString(16).toUpperCase().padStart(w, "0");
+
+/* ---------- Gün 2: hat ---------- */
+const svg = document.getElementById("bus");
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; };
+const NODE_X = [150, 370, 590, 810];
+const Y_H = 150, Y_L = 172;
+let busBusy = false;
+
+function drawBus() {
+  svg.innerHTML = "";
+  el("line", { x1: 40, y1: Y_H, x2: 920, y2: Y_H, stroke: "var(--canh)", "stroke-width": 3 });
+  el("line", { x1: 40, y1: Y_L, x2: 920, y2: Y_L, stroke: "var(--canl)", "stroke-width": 3 });
+  el("text", { x: 44, y: Y_H - 6, fill: "var(--canh)", "font-size": 11 }).textContent = "CANH";
+  el("text", { x: 44, y: Y_L + 16, fill: "var(--canl)", "font-size": 11 }).textContent = "CANL";
+  const n = +document.getElementById("term").value;
+  const pos = [30, 930, 480].slice(0, n);
+  pos.forEach((x, i) => {
+    el("rect", { x: x - 7, y: Y_H, width: 14, height: Y_L - Y_H, fill: i === 2 ? "var(--bad)" : "var(--muted)", rx: 2 });
+    el("text", { x: x - 14, y: Y_L + 32, fill: i === 2 ? "var(--bad)" : "var(--muted)", "font-size": 11 }).textContent = i === 2 ? "fazla!" : "120Ω";
+  });
+  NODES.forEach((nd, i) => {
+    const x = NODE_X[i], top = i % 2 === 0;
+    const y = top ? 30 : 200;
+    el("line", { x1: x - 6, y1: top ? y + 60 : y, x2: x - 6, y2: Y_H, stroke: "var(--canh)", "stroke-width": 1.5 });
+    el("line", { x1: x + 6, y1: top ? y + 60 : y, x2: x + 6, y2: Y_L, stroke: "var(--canl)", "stroke-width": 1.5 });
+    const g = el("g", { class: "node", id: "node" + i, style: "cursor:pointer" });
+    el("rect", { x: x - 80, y: top ? y : y, width: 160, height: top ? 60 : 44, rx: 8 }, g);
+    el("text", { x: x - 70, y: y + 18 }, g).textContent = nd.name;
+    el("text", { x: x - 70, y: y + 34, class: "small" }, g).textContent = `gönderir: ${hex(nd.id)} (${nd.desc})`;
+    el("text", { x: x + 72, y: y + 18, class: "stat", "text-anchor": "end" }, g).id = "stat" + i;
+    g.onclick = () => sendFrom(i);
+  });
+}
+
+function setNode(i, cls, text, color) {
+  const g = document.getElementById("node" + i);
+  g.classList.remove("tx", "rx", "ign");
+  if (cls) g.classList.add(cls);
+  const s = document.getElementById("stat" + i);
+  s.textContent = text || "";
+  s.setAttribute("fill", color || "var(--text)");
+}
+
+function sendFrom(src) {
+  if (busBusy) return;
+  busBusy = true;
+  const nd = NODES[src];
+  NODES.forEach((_, i) => setNode(i));
+  setNode(src, "tx", "gönderiyor", "var(--warn)");
+  const dot = el("circle", { cx: NODE_X[src], cy: (Y_H + Y_L) / 2, r: 9, fill: "var(--warn)" });
+  const dot2 = el("circle", { cx: NODE_X[src], cy: (Y_H + Y_L) / 2, r: 9, fill: "var(--warn)" });
+  const t0 = performance.now(), dur = 900;
+  const reached = new Set([src]);
+  function frame(t) {
+    const k = Math.min(1, (t - t0) / dur);
+    const dx = k * 880;
+    dot.setAttribute("cx", Math.max(40, NODE_X[src] - dx));
+    dot2.setAttribute("cx", Math.min(920, NODE_X[src] + dx));
+    NODES.forEach((n, i) => {
+      if (reached.has(i) || Math.abs(NODE_X[i] - NODE_X[src]) > dx) return;
+      reached.add(i);
+      const want = n.accepts === "all" || n.accepts.includes(nd.id);
+      setNode(i, want ? "rx" : "ign", want ? "aldı ✓" : "duydu, ilgilenmedi", want ? "var(--ok)" : "var(--muted)");
+    });
+    if (k < 1) return requestAnimationFrame(frame);
+    dot.remove(); dot2.remove();
+    setTimeout(() => {
+      NODES.forEach((n, i) => {
+        if (i === src) return;
+        const s = document.getElementById("stat" + i);
+        s.textContent += "  +ACK";
+      });
+      setNode(src, "tx", "ACK geldi ✓", "var(--ok)");
+      document.getElementById("busNote").innerHTML =
+        `<b>${nd.name}</b> ${hex(nd.id)} gönderdi. Hattaki <b>herkes</b> duydu, yalnızca filtresi uyanlar aldı. ` +
+        `Dikkat: ACK'yi filtreden bağımsız olarak frame'i hatasız alan <b>her</b> düğüm verir. ESP32 (proje) hepsini alıyor, çünkü can_stats her ID'yi sayıyor.`;
+      if (curDay >= 4) loadFrame(nd.id, false, false, nd.data);
+      busBusy = false;
+    }, 250);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Gün 4: frame ---------- */
+const FIELD_COLORS = { SOF: "--f-sof", ID: "--f-id", "ID-B": "--f-id", "ID-E": "--f-id", SRR: "--f-ctl", RTR: "--f-ctl", IDE: "--f-ctl", r1: "--f-ctl", r0: "--f-ctl", DLC: "--f-dlc", DATA: "--f-data", CRC: "--f-crc", "CRC-D": "--f-crc", ACK: "--f-ack", "ACK-D": "--f-ack", EOF: "--f-eof" };
+const HW_FIELDS = new Set(["SOF", "SRR", "r1", "r0", "CRC", "CRC-D", "ACK", "ACK-D", "EOF"]);
+const FIELD_INFO = {
+  SOF: "Start of Frame: tek dominant bit. Herkes saatini buna hizalar.",
+  ID: "Identifier: içerik + öncelik. Arbitration burada olur.",
+  "ID-B": "Taban ID (11 bit): arbitration'ın ilk kısmı.",
+  "ID-E": "Uzatma ID (18 bit): 29 bitlik ID'nin geri kalanı.",
+  SRR: "29 bitlik frame'de RTR'nin yerinde duran recessive bit. Bu yüzden 11 bit, aynı tabanlı 29 biti yener.",
+  RTR: "0 = data frame, 1 = remote (istek) frame.",
+  IDE: "0 = 11 bit ID, 1 = 29 bit ID.",
+  r1: "Ayrılmış bit.", r0: "Ayrılmış bit.",
+  DLC: "Data Length Code: kaç byte veri var (0-8).",
+  DATA: "Asıl veri, 0-8 byte.",
+  CRC: "15 bit CRC: alıcı aynı hesabı yapıp karşılaştırır.",
+  "CRC-D": "CRC ayracı, recessive.",
+  ACK: "ACK slot: gönderen 1 bırakır, doğru alan alıcı 0 basar.",
+  "ACK-D": "ACK ayracı, recessive.",
+  EOF: "End of Frame: 7 recessive bit.",
+};
+let frameBits = [];
+
+function crc15(bits) {
+  let crc = 0;
+  for (const b of bits) {
+    const nxt = b ^ ((crc >> 14) & 1);
+    crc = (crc << 1) & 0x7FFF;
+    if (nxt) crc ^= 0x4599;
+  }
+  return crc;
+}
+function pushBits(arr, value, n, field) { for (let i = n - 1; i >= 0; i--) arr.push({ b: (value >> i) & 1, f: field }); }
+
+function buildFrame(id, ide, rtr, data) {
+  const out = [];
+  out.push({ b: 0, f: "SOF" });
+  if (!ide) {
+    pushBits(out, id, 11, "ID");
+    out.push({ b: rtr ? 1 : 0, f: "RTR" }, { b: 0, f: "IDE" }, { b: 0, f: "r0" });
+  } else {
+    pushBits(out, id >>> 18, 11, "ID-B");
+    out.push({ b: 1, f: "SRR" }, { b: 1, f: "IDE" });
+    pushBits(out, id & 0x3FFFF, 18, "ID-E");
+    out.push({ b: rtr ? 1 : 0, f: "RTR" }, { b: 0, f: "r1" }, { b: 0, f: "r0" });
+  }
+  pushBits(out, data.length, 4, "DLC");
+  if (!rtr) data.forEach(byte => pushBits(out, byte, 8, "DATA"));
+  pushBits(out, crc15(out.map(x => x.b)), 15, "CRC");
+  out.push({ b: 1, f: "CRC-D" }, { b: 0, f: "ACK" }, { b: 1, f: "ACK-D" });
+  for (let i = 0; i < 7; i++) out.push({ b: 1, f: "EOF" });
+  return out;
+}
+
+const fId = document.getElementById("fId"), fIde = document.getElementById("fIde"), fRtr = document.getElementById("fRtr"), fData = document.getElementById("fData");
+function loadFrame(id, ide, rtr, data) {
+  fId.value = id.toString(16).toUpperCase(); fIde.checked = ide; fRtr.checked = rtr;
+  fData.value = data.map(b => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+  updateFrame();
+}
+function updateFrame() {
+  const note = document.getElementById("frameNote");
+  const ide = fIde.checked, rtr = fRtr.checked;
+  let id = parseInt(fId.value, 16);
+  const max = ide ? 0x1FFFFFFF : 0x7FF;
+  const data = fData.value.trim() ? fData.value.trim().split(/[\s,]+/).map(x => parseInt(x, 16)) : [];
+  if (isNaN(id) || id < 0 || id > max) { note.innerHTML = `<b style="color:var(--bad)">ID geçersiz.</b> ${ide ? "29" : "11"} bitte en fazla ${hex(max, ide ? 8 : 3)} olabilir.`; return; }
+  if (data.some(x => isNaN(x) || x < 0 || x > 255)) { note.innerHTML = `<b style="color:var(--bad)">Data geçersiz.</b> Byte'ları boşlukla ayır: 02 01 0C`; return; }
+  if (data.length > 8) { note.innerHTML = `<b style="color:var(--bad)">8 byte'tan fazla!</b> Klasik CAN'de payload en fazla 8 byte. Daha uzun veri için ISO-TP gerekir (Gün 26).`; return; }
+  frameBits = buildFrame(id, ide, rtr, data);
+  document.getElementById("fDlc").textContent = data.length;
+  document.getElementById("fLen").textContent = frameBits.length;
+  const fieldsEl = document.getElementById("fields"); fieldsEl.innerHTML = "";
+  const seen = [];
+  frameBits.forEach(x => { if (!seen.includes(x.f)) seen.push(x.f); });
+  seen.forEach(f => {
+    const s = document.createElement("span");
+    s.textContent = `${f} (${frameBits.filter(x => x.f === f).length})`;
+    s.style.background = `var(${FIELD_COLORS[f]})`;
+    if (HW_FIELDS.has(f)) s.className = "hw";
+    s.title = FIELD_INFO[f];
+    s.onmouseenter = () => note.textContent = `${f}: ${FIELD_INFO[f]} ${HW_FIELDS.has(f) ? "(Donanım ekler.)" : "(Yazılım verir.)"}`;
+    fieldsEl.appendChild(s);
+  });
+  const bitsEl = document.getElementById("bits"); bitsEl.innerHTML = "";
+  frameBits.forEach((x, i) => {
+    const d = document.createElement("div");
+    d.className = "bit"; d.textContent = x.b;
+    d.style.background = `var(${FIELD_COLORS[x.f]})`;
+    d.style.opacity = x.b ? .55 : 1;
+    d.title = `bit ${i}: ${x.f} = ${x.b} (${x.b ? "recessive" : "dominant"})`;
+    bitsEl.appendChild(d);
+  });
+  note.textContent = `Fare ile bir alanın üstüne gel. Koyu kutular 0 (dominant), soluklar 1 (recessive). Not: gerçek hatta bit stuffing de var, ileride ekleyeceğiz.`;
+  drawScope();
+}
+[fId, fIde, fRtr, fData].forEach(e => e.addEventListener("input", updateFrame));
+
+/* ---------- Gün 3: osiloskop ---------- */
+const canvas = document.getElementById("scope");
+const ctx = canvas.getContext("2d");
+function drawScope() {
+  if (curDay < 3) return;
+  const W = canvas.width = canvas.clientWidth * devicePixelRatio;
+  const H = canvas.height = 300 * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const w = W / devicePixelRatio, h = 300;
+  ctx.clearRect(0, 0, w, h);
+  const bits = frameBits.length ? frameBits : buildFrame(0x7DF, false, false, [2, 1, 0x0C]);
+  const noise = document.getElementById("noise").checked;
+  const term = +document.getElementById("term").value;
+  const left = 46, right = w - 10, bw = (right - left) / bits.length;
+  // üst grafik: 0..4 V, alt grafik: fark -0.5..3 V
+  const yTop = v => 20 + (4.2 - v) * 40;          // 20..188
+  const yDiff = v => 285 - (v + 0.5) * 22;         // ~199..285
+  ctx.font = "11px Consolas"; ctx.fillStyle = "#8b93a7"; ctx.strokeStyle = "#232a39"; ctx.lineWidth = 1;
+  [1.5, 2.5, 3.5].forEach(v => { ctx.beginPath(); ctx.moveTo(left, yTop(v)); ctx.lineTo(right, yTop(v)); ctx.stroke(); ctx.fillText(v + "V", 6, yTop(v) + 4); });
+  [0, 2].forEach(v => { ctx.beginPath(); ctx.moveTo(left, yDiff(v)); ctx.lineTo(right, yDiff(v)); ctx.stroke(); ctx.fillText(v + "V", 14, yDiff(v) + 4); });
+  ctx.fillText("Fark", 6, 210);
+  // sinyal üret
+  const N = 6; // bit başına örnek
+  const hs = [], ls = [];
+  let lvl = 0; // 0 = recessive farkı, 1 = dominant
+  const ring = term === 2 ? 0 : term === 1 ? 0.35 : term === 3 ? 0.15 : 0.7;
+  const slow = term === 0 ? 0.25 : 1; // sonlandırma yoksa recessive'e dönüş yavaş
+  let lastEdge = -100, edgeDir = 0;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const domAmp = term === 3 ? 0.8 : 1; // fazla yük -> fark düşer
+  for (let i = 0; i < bits.length * N; i++) {
+    const target = bits[Math.floor(i / N)].b === 0 ? 1 : 0;
+    if (target !== Math.round(lvl) && i - lastEdge > 1 && (i % N === 0)) { lastEdge = i; edgeDir = target ? 1 : -1; }
+    if (target === 1) lvl = 1; else lvl = Math.max(0, lvl - slow * 0.9);
+    const t = i - lastEdge;
+    const r = ring * Math.exp(-t / 2.2) * Math.cos(t * 1.9) * (t >= 0 && t < 12 ? 1 : 0) * edgeDir;
+    const half = (lvl * domAmp + r * 0.5);
+    const cm = noise ? Math.sin(i / 7) * 0.6 + (rnd() - 0.5) * 0.5 : 0;
+    hs.push(2.5 + half + cm);
+    ls.push(2.5 - half + cm);
+  }
+  const plot = (arr, color, yf) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    arr.forEach((v, i) => { const x = left + (i / N) * bw; i ? ctx.lineTo(x, yf(v)) : ctx.moveTo(x, yf(v)); });
+    ctx.stroke();
+  };
+  plot(hs, "#ffb547", yTop);
+  plot(ls, "#4fb3ff", yTop);
+  plot(hs.map((v, i) => v - ls[i]), "#3ddc97", yDiff);
+  // bit renk şeridi
+  bits.forEach((x, i) => { ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(FIELD_COLORS[x.f]); ctx.globalAlpha = .5; ctx.fillRect(left + i * bw, 290, bw - .5, 8); });
+  ctx.globalAlpha = 1;
+  const ohm = { 0: ["∞ (direnç yok)", "bad"], 1: ["120 Ω", "warn"], 2: ["60 Ω", "ok"], 3: ["40 Ω", "warn"] }[term];
+  const o = document.getElementById("ohm"); o.textContent = ohm[0]; o.className = ohm[1];
+  const notes = [];
+  if (noise) notes.push("Gürültü CANH ve CANL'ye <b>aynı anda</b> biniyor; üstteki iki çizgi oynuyor ama yeşil fark çizgisi temiz kalıyor. Diferansiyelin bütün olayı bu.");
+  if (term === 0) notes.push("Sonlandırma yok: kenarlarda büyük <b>yansıma</b> (çınlama) var ve hat dominant'tan recessive'e yavaş dönüyor. Bitler birbirine karışabilir.");
+  if (term === 1) notes.push("Tek direnç: yansıma azaldı ama tamamen gitmedi. Hattın diğer ucu hâlâ açık.");
+  if (term === 3) notes.push("Fazla direnç: yük arttı, dominant fark küçüldü. Ölçümde 40 Ω görürsün.");
+  if (term === 2 && !noise) notes.push("İki uçta 120 Ω: temiz kenarlar. Recessive'de fark ≈ 0, dominant'ta ≈ 2 V.");
+  document.getElementById("scopeNote").innerHTML = notes.join(" ");
+}
+document.getElementById("noise").addEventListener("change", drawScope);
+document.getElementById("term").addEventListener("change", () => { drawScope(); drawBus(); });
+window.addEventListener("resize", drawScope);
+
+/* ---------- Gün 5: arbitration ---------- */
+const arb = { nodes: NODES.map((n, i) => ({ name: n.name, id: n.id, on: i !== 2 })), step: -1, timer: null };
+const arbNodesEl = document.getElementById("arbNodes");
+function renderArbInputs() {
+  arbNodesEl.innerHTML = "";
+  arb.nodes.forEach((n, i) => {
+    const lab = document.createElement("label");
+    lab.className = "kv";
+    lab.innerHTML = `<input type="checkbox" ${n.on ? "checked" : ""}> ${n.name} <input type="text" value="${n.id.toString(16).toUpperCase()}" style="width:58px">`;
+    const [cb, tx] = lab.querySelectorAll("input");
+    cb.onchange = () => { n.on = cb.checked; arbReset(); };
+    tx.oninput = () => { const v = parseInt(tx.value, 16); if (!isNaN(v) && v >= 0 && v <= 0x7FF) { n.id = v; arbReset(); } };
+    arbNodesEl.appendChild(lab);
+  });
+}
+// sütunlar: SOF, ID10..ID0, RTR
+const ARB_COLS = ["SOF", ...Array.from({ length: 11 }, (_, k) => "b" + (10 - k)), "RTR"];
+const bitOf = (id, col) => col === 0 ? 0 : col === 12 ? 0 : (id >> (11 - col)) & 1;
+function arbState() {
+  const act = arb.nodes.filter(n => n.on);
+  const lostAt = new Map(); const bus = [];
+  for (let c = 0; c <= arb.step && c < ARB_COLS.length; c++) {
+    const alive = act.filter(n => !lostAt.has(n));
+    const b = Math.min(...alive.map(n => bitOf(n.id, c)));
+    bus.push(b);
+    alive.forEach(n => { if (bitOf(n.id, c) === 1 && b === 0) lostAt.set(n, c); });
+  }
+  return { act, lostAt, bus };
+}
+function renderArb() {
+  const { act, lostAt, bus } = arbState();
+  const t = document.getElementById("arbTable");
+  let html = "<tr><th></th>" + ARB_COLS.map((c, i) => `<th class="${i === arb.step ? "cur" : ""}">${c}</th>`).join("") + "</tr>";
+  act.forEach(n => {
+    html += `<tr><td class="name">${n.name} <span class="mono" style="color:var(--muted)">${hex(n.id)}</span></td>`;
+    ARB_COLS.forEach((_, c) => {
+      const lc = lostAt.get(n);
+      let cls = c === arb.step ? "cur" : "";
+      let txt = c <= arb.step ? bitOf(n.id, c) : "";
+      if (lc !== undefined && c === lc) cls = "drop";
+      else if (lc !== undefined && c > lc) { cls += " lost"; txt = c <= arb.step ? "–" : ""; }
+      html += `<td class="${cls}">${txt}</td>`;
+    });
+    html += "</tr>";
+  });
+  html += `<tr class="bus"><td class="name">HAT</td>` + ARB_COLS.map((_, c) => `<td class="${c === arb.step ? "cur" : ""}">${c < bus.length ? bus[c] : ""}</td>`).join("") + "</tr>";
+  t.innerHTML = html;
+  const note = document.getElementById("arbNote");
+  const alive = act.filter(n => !lostAt.has(n));
+  const ids = act.map(n => n.id);
+  if (act.length < 2) { note.textContent = "Yarış için en az iki düğüm seç."; return; }
+  if (new Set(ids).size !== ids.length) note.innerHTML = `<b style="color:var(--bad)">Aynı ID'yi iki düğüm gönderiyor!</b> Arbitration bitmez, çakışma data alanında bit hatasına döner. Kural: her ID'nin tek sahibi olur.`;
+  else if (arb.step < 0) note.textContent = "Hat boş. Herkes aynı anda SOF ile başlayacak. 'Bir bit ilerle'ye bas.";
+  else if (arb.step >= ARB_COLS.length - 1 || alive.length === 1) {
+    const w = alive[0];
+    note.innerHTML = `Kazanan: <b>${w.name} ${hex(w.id)}</b>, en küçük ID. Frame'ini hiç bozulmadan göndermeye devam ediyor. ` +
+      act.filter(n => n !== w).map(n => `${n.name} bit ${ARB_COLS[lostAt.get(n)]}'de 1 gönderip 0 gördü ve sustu`).join("; ") +
+      `. Kaybedenler hat boşalınca tekrar deneyecek, veri kaybı yok.`;
+    stopPlay();
+  } else {
+    const c = arb.step, b = bus[c];
+    const dropped = act.filter(n => lostAt.get(n) === c);
+    note.innerHTML = `${ARB_COLS[c]}: hatta <b>${b}</b>. ` + (dropped.length ? dropped.map(n => `<b style="color:var(--bad)">${n.name}</b> 1 gönderdi, hatta 0 gördü → arbitration'ı kaybetti, dinleyiciye döndü.`).join(" ") : "Herkes aynı biti gönderdi, yarış sürüyor.");
+  }
+}
+function arbStep() { const { act } = arbState(); if (act.length < 2) return renderArb(); if (arb.step < ARB_COLS.length - 1) arb.step++; renderArb(); }
+function stopPlay() { clearInterval(arb.timer); arb.timer = null; document.getElementById("arbPlay").textContent = "Oynat"; }
+function arbReset() { stopPlay(); arb.step = -1; renderArb(); }
+document.getElementById("arbStep").onclick = arbStep;
+document.getElementById("arbReset").onclick = arbReset;
+document.getElementById("arbPlay").onclick = () => {
+  if (arb.timer) return stopPlay();
+  if (arb.step >= ARB_COLS.length - 1) arb.step = -1;
+  document.getElementById("arbPlay").textContent = "Durdur";
+  arb.timer = setInterval(arbStep, 600);
+};
+
+/* ---------- başlat ---------- */
+drawBus();
+updateFrame();
+renderArbInputs();
+renderArb();
+applyDay();
+</script>
+</body>
+</html>
