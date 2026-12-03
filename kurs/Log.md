@@ -14,3 +14,6 @@
 
 ## Gün 6 — Bits (28.11.2026)
 - **Headers**
+
+## Gün 7 — Component (03.12.2026)
+- **rf_sample component oldu, REQUIRES ile main e baglandi, ESP32 de calisti**
