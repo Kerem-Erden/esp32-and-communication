@@ -57,3 +57,21 @@ Her dersin sonunda WhatsApp'a atılacak kısa tekrar metni.
 • 8 byte'tan uzun veri → ISO-TP
 
 ❓ Bit monitoring ile ACK farkı? (gönderen kendini kontrol eder / alıcı "aldım" der)
+
+## Gün 5
+
+*Gün 5 – Arbitration*
+
+• Hat boşken iki düğüm aynı anda başlarsa yarış *ID bitlerinde* olur (SOF herkes için aynı)
+• ID MSB'den başlayarak bit bit gönderilir, herkes kendi bitini geri okur
+• İlk farklı bitte *0 gönderen kazanır* (dominant ezer)
+• 1 gönderip hatta 0 gören susar, dinleyiciye döner
+• Kazananın frame'i bozulmaz → *kayıpsız* arbitration
+• Kaybeden, hat boşalınca tekrar dener
+• Sonuç: *küçük ID = yüksek öncelik*
+• Hat çok yoğunsa büyük ID hiç geçemeyebilir → *starvation*
+• Aynı ID'yi iki düğüm göndermemeli → çakışma data'da bit hatası olur
+• Proje: 0x7DF / 0x7E8 büyük ID → en düşük öncelik → araç trafiğini engellemez
+• C: n'inci bit → `(x >> n) & 1`, set → `x |= 1u << n`, temizle → `x &= ~(1u << n)`
+
+❓ 0x0A0 ile 0x0C0 yarışırsa kim kazanır, hangi bitte belli olur? (simülatörde dene)

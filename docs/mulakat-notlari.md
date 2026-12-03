@@ -58,3 +58,18 @@ ayrı, çünkü DLC bir koddur: CAN FD'de 9–15 değerleri 12–64 byte demekti
 - Hat ≈ 35 Ω oluyor (beklenen 60 Ω): transceiver'a daha fazla yük biner. Kısa masa hattında sorun olmaz;
   sorun çıkarsa bir direnç sökülür ya da 120 Ω ile değiştirilir.
 - Mülakat cümlesi: "Ucuz modüllerde sonlandırma 120 Ω değildi, ölçerek fark ettim."
+
+## Gün 5 – İki ECU aynı anda konuşursa ne olur?
+
+Hat boşken iki düğüm aynı anda başlarsa SOF'tan sonra ID'lerini en anlamlı bitten başlayarak gönderirler ve her
+biti hattan geri okurlar (bit monitoring). İlk farklı bitte 0 gönderen kazanır, çünkü dominant recessive'i ezer.
+1 gönderip hatta 0 gören düğüm arbitration'ı kaybettiğini anlar, susar ve dinleyiciye döner; kazananın frame'ini
+de alır. Kazananın frame'i hiç bozulmaz, bu yüzden arbitration kayıpsızdır. Kaybeden, hat boşalınca tekrar dener.
+Sonuç: sayısal olarak küçük ID kazanır, yani ID aynı zamanda önceliktir.
+
+**Takip soruları:**
+- Hat çok yoğunsa büyük ID'li mesaj sürekli kaybeder ve hiç gönderilemeyebilir (**starvation**). Bu yüzden araç
+  ağlarında hat yükü düşük tutulur ve ID'ler önceliğe göre dikkatle dağıtılır.
+- Projedeki `0x7DF` / `0x7E8` 11 bitlik aralığın en üstüne yakın, yani en düşük öncelikli ID'ler. Teşhis trafiği
+  aracın kontrol mesajlarını (motor, fren) hiçbir zaman geciktirmez. Bu bilinçli bir tercih ve iyi bir şey.
+- Aynı ID'yi iki düğüm göndermemeli: arbitration bitmez, çakışma data alanında bit hatasına döner.
