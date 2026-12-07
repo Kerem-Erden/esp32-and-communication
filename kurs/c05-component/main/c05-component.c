@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "rf_sample.h"
+#include "esp_err.h"
 
 void app_main(void)
 {
@@ -10,7 +11,11 @@ void app_main(void)
         .timestamp_us = 56666666
     };
 
-    print_sample(&sample);
-    set_rssi(&sample, -50);
-    print_sample(&sample);
+    esp_err_t err1 = set_rssi(&sample, -50);
+    esp_err_t err2 = set_rssi(&sample, 50);
+    esp_err_t err3 = set_rssi(NULL, 50);
+
+    printf("sonuc: %s\n", esp_err_to_name(err1));
+    printf("sonuc: %s\n", esp_err_to_name(err2));
+    printf("sonuc: %s\n", esp_err_to_name(err3));
 }

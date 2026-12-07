@@ -2,6 +2,7 @@
 #define RF_SAMPLE_H
 
 #include <stdint.h>
+#include "esp_err.h"
 
 typedef struct
 {
@@ -13,6 +14,6 @@ typedef struct
 
 void print_sample(const rf_sample_t *s);
 
-int set_rssi(rf_sample_t *s, int new_rssi);
+esp_err_t set_rssi(rf_sample_t *s, int new_rssi);
 
 #endif

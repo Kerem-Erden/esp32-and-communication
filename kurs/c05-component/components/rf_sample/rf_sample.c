@@ -17,13 +17,18 @@ static int is_valid_rssi(int value)
         return 0;
 }
 
-int set_rssi(rf_sample_t *s, int new_rssi)
+esp_err_t set_rssi(rf_sample_t *s, int new_rssi)
 {
+    if (s == NULL)
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
+
     if (!is_valid_rssi(new_rssi))
     {
-        return -1;
+        return ESP_ERR_INVALID_ARG;
     }
     s->rssi = new_rssi;
-    return 0;
+    return ESP_OK;
 
 }

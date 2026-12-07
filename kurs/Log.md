@@ -17,3 +17,6 @@
 
 ## Gün 7 — Component (03.12.2026)
 - **rf_sample component oldu, REQUIRES ile main e baglandi, ESP32 de calisti**
+
+## Gün 8 — esp_err_t (07.12.2026)
+- **set_rssi esp_err_t donduruyor: ESP_OK / ESP_ERR_INVALID_ARG, NULL kontrolu eklendi**
